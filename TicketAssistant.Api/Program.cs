@@ -14,6 +14,7 @@ builder.Services.AddEmbeddingGenerator(new OllamaApiClient(ollamaUri, "nomic-emb
 
 builder.Services.AddScoped<ITicketClassifier, TicketClassifier>();
 builder.Services.AddSingleton<PolicyStore>();
+builder.Services.AddScoped<IPolicyAnswerer, PolicyAnswerer>();
 
 var app = builder.Build();
 
@@ -28,6 +29,15 @@ app.MapPost("/tickets/classify", async (ClassifyRequest request, ITicketClassifi
         return Results.BadRequest("Ticket text must be between 1 and 2,000 characters.");
 
     return Results.Ok(await classifier.ClassifyAsync(request.Text, ct));
+});
+
+// RAG: answer a policy question from the documents, with citations
+app.MapPost("/policies/ask", async (AskRequest request, IPolicyAnswerer answerer, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Question) || request.Question.Length > 500)
+        return Results.BadRequest("The question must be between 1 and 500 characters.");
+
+    return Results.Ok(await answerer.AskAsync(request.Question, ct));
 });
 
 // Temporary: shows what vector search finds for a question
